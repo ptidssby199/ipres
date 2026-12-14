@@ -1734,7 +1734,7 @@ async function doFingerprintVerif(){
 
     if(cred){
       verifMethod='fingerprint';verifDone=true;
-      showVerifStatus('success','✅ Fingerprint terverifikasi! Anda bisa langsung submit absen.');
+      showVerifStatus('success','✅ Fingerprint terverifikasi! Absen akan otomatis dikirim...');
       btn.innerHTML='<i class="fas fa-check"></i> Terverifikasi';
       enableSubmitAbsen('var(--green)');
     }
@@ -1767,7 +1767,7 @@ async function doFingerprintVerifGet(){
     });
     if(cred){
       verifMethod='fingerprint';verifDone=true;
-      showVerifStatus('success','✅ Fingerprint terverifikasi!');
+      showVerifStatus('success','✅ Fingerprint terverifikasi! Absen akan otomatis dikirim...');
       btn.innerHTML='<i class="fas fa-check"></i> Terverifikasi';
       enableSubmitAbsen('var(--green)');
     }
@@ -1805,7 +1805,14 @@ function switchToFingerprintVerif(){
   document.getElementById('btn-do-fingerprint').innerHTML='<i class="fas fa-fingerprint"></i> Verifikasi dengan Fingerprint';
 }
 
+let _absenSubmitting=false;
 async function doSubmitAbsen(){
+  if(_absenSubmitting) return; // cegah double-submit (auto-submit + klik manual)
+  _absenSubmitting=true;
+  try{ await _doSubmitAbsenInner(); }
+  finally{ _absenSubmitting=false; }
+}
+async function _doSubmitAbsenInner(){
   if(!selectedAbsenType){showToast('Pilih jenis absen dulu','warning');return;}
 
   if(verifMethod === 'fingerprint'){
@@ -2301,6 +2308,15 @@ function enableSubmitAbsen(color='var(--green)'){
   btn.style.background = color;
   // Auto-scroll ke tombol submit agar tidak perlu geser manual
   setTimeout(()=>{ btn.scrollIntoView({behavior:'smooth', block:'center'}); }, 200);
+  // AUTO-SUBMIT: setelah verifikasi (fingerprint / selfie) berhasil, langsung kirim absen
+  // tanpa perlu menekan tombol Submit. Jeda singkat agar status verifikasi sempat terbaca.
+  setTimeout(()=>{
+    const modalOpen = document.getElementById('modal-absen').classList.contains('open');
+    const step3Active = document.getElementById('step-3').classList.contains('active');
+    if(modalOpen && step3Active && verifDone && selectedAbsenType && !_absenSubmitting){
+      doSubmitAbsen();
+    }
+  }, 1000);
 }
 
 async function runFaceVerification(canvasEl){
@@ -2365,7 +2381,7 @@ async function runFaceVerification(canvasEl){
       fvBar.style.background = 'var(--green)';
       fvMsg.className = 'face-verify-status fvs-success';
       fvMsg.innerHTML = `<i class="fas fa-check-circle"></i> Wajah terverifikasi! Kecocokan ${similarity}%`;
-      showVerifStatus('success', `✅ Wajah terverifikasi (${similarity}% cocok)`);
+      showVerifStatus('success', `✅ Wajah terverifikasi (${similarity}% cocok). Absen otomatis dikirim...`);
       verifDone = true;
       enableSubmitAbsen('var(--green)');
     } else if(distance <= FACE_MATCH_THRESHOLD + 0.15){
